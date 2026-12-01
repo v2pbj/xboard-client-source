@@ -364,8 +364,11 @@ void main() {
       final container = containerWith(adapter);
       await pumpEventQueue();
 
-      await container.read(panelAccountProvider.notifier).syncBaseUrl();
+      final candidate = await container
+          .read(panelAccountProvider.notifier)
+          .syncBaseUrl();
 
+      expect(candidate, 'https://new-panel.example.com');
       expect(container.read(panelAccountProvider).baseUrl, isEmpty);
     });
   });

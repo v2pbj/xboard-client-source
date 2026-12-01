@@ -112,6 +112,8 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
 
   final Dio _dio;
 
+  late final Future<void> _restored;
+
   late final Dio _probeDio = Dio(
     BaseOptions(
       connectTimeout: const Duration(seconds: 3),
@@ -122,7 +124,7 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
 
   @override
   PanelAccountState build() {
-    unawaited(_restore());
+    _restored = _restore();
     return const PanelAccountState();
   }
 
@@ -248,7 +250,8 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
   /// The front page carries both the panel address and the brand, so a panel
   /// A front page may announce a new address, but the client never moves the
   /// account API silently: the user must enter/confirm a host explicitly.
-  Future<void> syncBaseUrl() async {
+  Future<String?> syncBaseUrl() async {
+    await _restored;
     final preferences = await SharedPreferences.getInstance();
     final current = _normalizeBaseUrl(state.baseUrl);
     final dynamic body;
@@ -268,12 +271,12 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
           continue;
         }
       }
-      if (response == null) return;
+      if (response == null) return null;
       body = response.data;
     } on DioException {
-      return;
+      return null;
     }
-    if (!ref.mounted) return;
+    if (!ref.mounted) return null;
     final data = _dataOf(body);
     var brandZh = state.brandZh;
     var brandEn = state.brandEn;
@@ -296,7 +299,33 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
         uri.scheme == 'https' &&
         uri.host.isNotEmpty &&
         uri.userInfo.isEmpty;
-    if (!isUsable || candidate != current) return;
+    if (!isUsable || candidate == current) return null;
+    return candidate;
+  }
+
+  Future<void> switchBaseUrl(String value) async {
+    final candidate = _normalizeBaseUrl(value);
+    final uri = Uri.tryParse(candidate);
+    if (candidate.isEmpty ||
+        uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      throw MessageException(currentAppLocalizations.panelBaseUrlRequired);
+    }
+    if (candidate == state.baseUrl) return;
+    final previous = state.baseUrl;
+    state = state.copyWith(baseUrl: candidate);
+    try {
+      if (state.token.isNotEmpty) {
+        await refresh();
+      }
+      await _persist();
+    } on Exception {
+      state = state.copyWith(baseUrl: previous);
+      await _persist();
+      rethrow;
+    }
   }
 
   List<String> _mirrorCandidates(String url) {

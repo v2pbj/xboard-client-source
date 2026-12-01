@@ -22,6 +22,7 @@ class _AccountViewState extends ConsumerState<AccountView> {
   late final TextEditingController _baseUrlController;
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
+  bool _syncingBaseUrl = false;
 
   @override
   void initState() {
@@ -30,8 +31,38 @@ class _AccountViewState extends ConsumerState<AccountView> {
     _baseUrlController = TextEditingController(text: account.baseUrl);
     _emailController = TextEditingController(text: account.email);
     _passwordController = TextEditingController();
-    unawaited(ref.read(panelAccountProvider.notifier).syncBaseUrl());
+    unawaited(_syncBaseUrl());
     unawaited(_loadNotice(account.baseUrl));
+  }
+
+  Future<void> _syncBaseUrl() async {
+    if (_syncingBaseUrl) return;
+    _syncingBaseUrl = true;
+    try {
+      final candidate = await ref
+          .read(panelAccountProvider.notifier)
+          .syncBaseUrl();
+      if (!mounted || candidate == null) return;
+      final zh = Localizations.localeOf(context).languageCode == 'zh';
+      final confirmed = await dialogs.showMessage(
+        title: context.appLocalizations.tip,
+        message: TextSpan(
+          text: zh
+              ? '面板地址已更新：\n$candidate\n\n是否切换到新地址？'
+              : 'The panel address changed to:\n$candidate\n\nSwitch to it?',
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      await ref.read(panelAccountProvider.notifier).switchBaseUrl(candidate);
+      if (!mounted) return;
+      _baseUrlController.text = candidate;
+      await _loadNotice(candidate);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      context.showNotifier('$error', level: MessageLevel.error);
+    } finally {
+      _syncingBaseUrl = false;
+    }
   }
 
   Future<void> _loadNotice(String baseUrl) async {
@@ -65,7 +96,7 @@ class _AccountViewState extends ConsumerState<AccountView> {
         email: _emailController.text,
         password: _passwordController.text,
       );
-      await accountAction.syncBaseUrl();
+      await _syncBaseUrl();
       await _loadNotice(ref.read(panelAccountProvider).baseUrl);
       await accountAction.importProfile(label: _emailController.text.trim());
     }, context.appLocalizations.accountLoginSuccess);

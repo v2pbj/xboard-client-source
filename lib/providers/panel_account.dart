@@ -113,6 +113,8 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
   final Dio _dio;
 
   late final Future<void> _restored;
+  bool _discoverInFlight = false;
+  bool _migrationPromptOpen = false;
 
   late final Dio _probeDio = Dio(
     BaseOptions(
@@ -250,7 +252,27 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
   /// The front page carries both the panel address and the brand, so a panel
   /// A front page may announce a new address, but the client never moves the
   /// account API silently: the user must enter/confirm a host explicitly.
+  bool beginMigrationPrompt() {
+    if (_migrationPromptOpen) return false;
+    _migrationPromptOpen = true;
+    return true;
+  }
+
+  void endMigrationPrompt() {
+    _migrationPromptOpen = false;
+  }
+
   Future<String?> syncBaseUrl() async {
+    if (_migrationPromptOpen || _discoverInFlight) return null;
+    _discoverInFlight = true;
+    try {
+      return await _discoverBaseUrl();
+    } finally {
+      _discoverInFlight = false;
+    }
+  }
+
+  Future<String?> _discoverBaseUrl() async {
     await _restored;
     final preferences = await SharedPreferences.getInstance();
     final current = _normalizeBaseUrl(state.baseUrl);

@@ -43,20 +43,26 @@ class _AccountViewState extends ConsumerState<AccountView> {
           .read(panelAccountProvider.notifier)
           .syncBaseUrl();
       if (!mounted || candidate == null) return;
-      final zh = Localizations.localeOf(context).languageCode == 'zh';
-      final confirmed = await dialogs.showMessage(
-        title: context.appLocalizations.tip,
-        message: TextSpan(
-          text: zh
-              ? '面板地址已更新：\n$candidate\n\n是否切换到新地址？'
-              : 'The panel address changed to:\n$candidate\n\nSwitch to it?',
-        ),
-      );
-      if (confirmed != true || !mounted) return;
-      await ref.read(panelAccountProvider.notifier).switchBaseUrl(candidate);
-      if (!mounted) return;
-      _baseUrlController.text = candidate;
-      await _loadNotice(candidate);
+      final notifier = ref.read(panelAccountProvider.notifier);
+      if (!notifier.beginMigrationPrompt()) return;
+      try {
+        final zh = Localizations.localeOf(context).languageCode == 'zh';
+        final confirmed = await dialogs.showMessage(
+          title: context.appLocalizations.tip,
+          message: TextSpan(
+            text: zh
+                ? '面板地址已更新：\n$candidate\n\n是否切换到新地址？'
+                : 'The panel address changed to:\n$candidate\n\nSwitch to it?',
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+        await notifier.switchBaseUrl(candidate);
+        if (!mounted) return;
+        _baseUrlController.text = candidate;
+        await _loadNotice(candidate);
+      } finally {
+        notifier.endMigrationPrompt();
+      }
     } on Exception catch (error) {
       if (!mounted) return;
       context.showNotifier('$error', level: MessageLevel.error);

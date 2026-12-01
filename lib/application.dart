@@ -12,6 +12,7 @@ import 'package:fl_clash/manager/hotkey_manager.dart';
 import 'package:fl_clash/manager/manager.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/providers/panel_account.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/widgets/brand_splash.dart';
@@ -80,6 +81,7 @@ class ApplicationState extends ConsumerState<Application> {
         exit(0);
       }
       _autoUpdateProfilesTask();
+      unawaited(_checkPanelBaseUrl());
       _initLink();
       if (!safeModeBuild) {
         unawaited(app?.initShortcuts());
@@ -114,6 +116,31 @@ class ApplicationState extends ConsumerState<Application> {
         ref.read(profilesActionProvider.notifier).addProfileFromLink(url),
       );
     });
+  }
+
+  Future<void> _checkPanelBaseUrl() async {
+    final notifier = ref.read(panelAccountProvider.notifier);
+    final candidate = await notifier.syncBaseUrl();
+    if (!mounted || candidate == null) return;
+    if (!notifier.beginMigrationPrompt()) return;
+    try {
+      final zh = Localizations.localeOf(context).languageCode == 'zh';
+      final confirmed = await dialogs.showMessage(
+        title: currentAppLocalizations.tip,
+        message: TextSpan(
+          text: zh
+              ? '面板地址已更新：\n$candidate\n\n是否切换到新地址？'
+              : 'The panel address changed to:\n$candidate\n\nSwitch to it?',
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      await notifier.switchBaseUrl(candidate);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      context.showNotifier('$error', level: MessageLevel.error);
+    } finally {
+      notifier.endMigrationPrompt();
+    }
   }
 
   void _autoUpdateProfilesTask() {

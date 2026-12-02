@@ -65,7 +65,7 @@ env:
   # setup.dart writes this into env.json so the account page opens with the panel
   # address already filled in. The direct entrance is used because the proxied
   # one is the address that goes quiet for users on mainland networks.
-  PANEL_BASE_URL: https://p.xycould.top
+  PANEL_BASE_URL: https://p.xybear.top
   # Also written into env.json: the client compares this build with the one the
   # front page announces, and every version keeps the same 0.9.2 number.
   XB_BUILD: ${{ inputs.release_tag }}

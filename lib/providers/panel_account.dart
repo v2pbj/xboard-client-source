@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/providers/panel_update.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -146,6 +147,7 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
     if (token.isEmpty) return;
     try {
       await refresh();
+      await importProfile(createIfMissing: false, showLoading: false);
     } on Exception {
       // A token the panel no longer accepts must not fail the launch path.
     }
@@ -300,6 +302,25 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
     }
     if (!ref.mounted) return null;
     final data = _dataOf(body);
+    final rawPanel = '${data['panel_base_url'] ?? ''}'.trim();
+    final candidate = _normalizeBaseUrl(rawPanel);
+    final uri = Uri.tryParse(candidate);
+    final isUsable =
+        uri != null &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty;
+    if (!isUsable) return null;
+    final verified = await verifyEndpointManifest(
+      panelBaseUrl: rawPanel,
+      latestBuild: '${data['latest_build'] ?? ''}'.trim(),
+      downloadUrl: '${data['download_url'] ?? ''}'.trim(),
+      homeUrl: '${data['home_url'] ?? ''}'.trim(),
+      signature: '${data['signature'] ?? ''}'.trim(),
+      alg: '${data['sig_alg'] ?? ''}'.trim(),
+      publicKey: updatePublicKeyDefault,
+    );
+    if (!verified) return null;
     var brandZh = state.brandZh;
     var brandEn = state.brandEn;
     final brand = data['brand'];
@@ -314,15 +335,7 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
       await preferences.setString(_brandZhKey, brandZh);
       await preferences.setString(_brandEnKey, brandEn);
     }
-    final candidate = _normalizeBaseUrl('${data['panel_base_url'] ?? ''}');
-    final uri = Uri.tryParse(candidate);
-    final isUsable =
-        uri != null &&
-        uri.scheme == 'https' &&
-        uri.host.isNotEmpty &&
-        uri.userInfo.isEmpty;
-    if (!isUsable || candidate == current) return null;
-    return candidate;
+    return candidate == current ? null : candidate;
   }
 
   Future<void> switchBaseUrl(String value) async {
@@ -341,6 +354,12 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
     try {
       if (state.token.isNotEmpty) {
         await refresh();
+        try {
+          await importProfile(createIfMissing: false, showLoading: false);
+        } on Exception {
+          // The address switch itself is still valid when a profile update
+          // fails; the next refresh retries it.
+        }
       }
       await _persist();
     } on Exception {
@@ -439,7 +458,11 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
   /// the same subscription every time, so an import updates the profile an
   /// earlier import created, and removes copies left by a build that did not
   /// keep track of it (an older build asked for the `clash` template).
-  Future<void> importProfile({String? label}) async {
+  Future<void> importProfile({
+    String? label,
+    bool createIfMissing = true,
+    bool showLoading = true,
+  }) async {
     final subscribeUrl = state.subscribeUrl;
     if (subscribeUrl.isEmpty) {
       throw MessageException(currentAppLocalizations.panelNoSubscriptionUrl);
@@ -452,6 +475,7 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
           profile,
     ];
     if (matches.isEmpty) {
+      if (!createIfMissing) return;
       await actions.addProfileFromLink(url, label: label);
       return;
     }
@@ -459,7 +483,7 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
       url: url,
       label: label == null || label.isEmpty ? matches.first.label : label,
     );
-    await actions.updateProfile(kept, showLoading: true);
+    await actions.updateProfile(kept, showLoading: showLoading);
     for (final duplicate in matches.skip(1)) {
       await actions.deleteProfile(duplicate.id);
     }

@@ -119,27 +119,29 @@ class ApplicationState extends ConsumerState<Application> {
   }
 
   Future<void> _checkPanelBaseUrl() async {
-    final notifier = ref.read(panelAccountProvider.notifier);
-    final candidate = await notifier.syncBaseUrl();
-    if (!mounted || candidate == null) return;
-    if (!notifier.beginMigrationPrompt()) return;
     try {
-      final zh = Localizations.localeOf(context).languageCode == 'zh';
-      final confirmed = await dialogs.showMessage(
-        title: currentAppLocalizations.tip,
-        message: TextSpan(
-          text: zh
-              ? '面板地址已更新：\n$candidate\n\n是否切换到新地址？'
-              : 'The panel address changed to:\n$candidate\n\nSwitch to it?',
-        ),
-      );
-      if (confirmed != true || !mounted) return;
-      await notifier.switchBaseUrl(candidate);
+      final notifier = ref.read(panelAccountProvider.notifier);
+      final candidate = await notifier.syncBaseUrl();
+      if (!mounted || candidate == null) return;
+      if (!notifier.beginMigrationPrompt()) return;
+      try {
+        final zh = Localizations.localeOf(context).languageCode == 'zh';
+        final confirmed = await dialogs.showMessage(
+          title: currentAppLocalizations.tip,
+          message: TextSpan(
+            text: zh
+                ? '面板地址已更新：\n$candidate\n\n是否切换到新地址？'
+                : 'The panel address changed to:\n$candidate\n\nSwitch to it?',
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+        await notifier.switchBaseUrl(candidate);
+      } finally {
+        notifier.endMigrationPrompt();
+      }
     } on Exception catch (error) {
       if (!mounted) return;
       context.showNotifier('$error', level: MessageLevel.error);
-    } finally {
-      notifier.endMigrationPrompt();
     }
   }
 

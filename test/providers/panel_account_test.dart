@@ -356,7 +356,7 @@ void main() {
       );
     });
 
-    test('does not silently adopt an HTTPS panel address', () async {
+    test('rejects an unsigned HTTPS panel address', () async {
       SharedPreferences.setMockInitialValues({});
       final adapter = _ScriptedAdapter(
         (_) => _json({'panel_base_url': 'https://new-panel.example.com'}),
@@ -368,7 +368,7 @@ void main() {
           .read(panelAccountProvider.notifier)
           .syncBaseUrl();
 
-      expect(candidate, 'https://new-panel.example.com');
+      expect(candidate, isNull);
       expect(container.read(panelAccountProvider).baseUrl, isEmpty);
     });
   });

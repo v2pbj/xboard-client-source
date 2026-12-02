@@ -18,7 +18,7 @@ const _endpointPath = '/client-endpoint.json';
 
 /// Ed25519 public key for the update manifest, pinned at build time.
 /// Empty means update prompts are disabled (fail closed).
-const _updatePublicKeyDefault = 'tX2B9ZD1US6Wa1/cNqR2XjRn5pfWUtbnKKJGdVA9oN8=';
+const updatePublicKeyDefault = 'tX2B9ZD1US6Wa1/cNqR2XjRn5pfWUtbnKKJGdVA9oN8=';
 
 @immutable
 class PanelUpdate {
@@ -98,7 +98,7 @@ class PanelUpdateNotifier extends Notifier<PanelUpdate> {
               receiveTimeout: const Duration(seconds: 6),
             ),
           ),
-      _updatePublicKey = updatePublicKey ?? _updatePublicKeyDefault;
+      _updatePublicKey = updatePublicKey ?? updatePublicKeyDefault;
 
   final Dio _dio;
   final String _updatePublicKey;
@@ -175,30 +175,51 @@ class PanelUpdateNotifier extends Notifier<PanelUpdate> {
     required String homeUrl,
     required String signature,
     required String alg,
-  }) async {
-    if (_updatePublicKey.isEmpty ||
-        alg != 'ed25519' ||
-        signature.isEmpty ||
-        panelBaseUrl.isEmpty ||
-        latestBuild.isEmpty ||
-        downloadUrl.isEmpty ||
-        homeUrl.isEmpty) {
-      return false;
-    }
-    try {
-      final message = utf8.encode(
-        '$panelBaseUrl\n$latestBuild\n$downloadUrl\n$homeUrl\n',
-      );
-      final publicKey = SimplePublicKey(
-        base64Decode(_updatePublicKey),
-        type: KeyPairType.ed25519,
-      );
-      return await Ed25519().verify(
-        message,
-        signature: Signature(base64Decode(signature), publicKey: publicKey),
-      );
-    } on FormatException {
-      return false;
-    }
+  }) {
+    return verifyEndpointManifest(
+      panelBaseUrl: panelBaseUrl,
+      latestBuild: latestBuild,
+      downloadUrl: downloadUrl,
+      homeUrl: homeUrl,
+      signature: signature,
+      alg: alg,
+      publicKey: _updatePublicKey,
+    );
+  }
+}
+
+/// Verifies the signed client endpoint shared by the update and account flows.
+Future<bool> verifyEndpointManifest({
+  required String panelBaseUrl,
+  required String latestBuild,
+  required String downloadUrl,
+  required String homeUrl,
+  required String signature,
+  required String alg,
+  required String publicKey,
+}) async {
+  if (publicKey.isEmpty ||
+      alg != 'ed25519' ||
+      signature.isEmpty ||
+      panelBaseUrl.isEmpty ||
+      latestBuild.isEmpty ||
+      downloadUrl.isEmpty ||
+      homeUrl.isEmpty) {
+    return false;
+  }
+  try {
+    final message = utf8.encode(
+      '$panelBaseUrl\n$latestBuild\n$downloadUrl\n$homeUrl\n',
+    );
+    final key = SimplePublicKey(
+      base64Decode(publicKey),
+      type: KeyPairType.ed25519,
+    );
+    return await Ed25519().verify(
+      message,
+      signature: Signature(base64Decode(signature), publicKey: key),
+    );
+  } on FormatException {
+    return false;
   }
 }

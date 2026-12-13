@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:fl_clash/common/direct_http.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -77,11 +78,9 @@ class ClientNoticeNotifier extends Notifier<ClientNotice> {
     this.initialSubscribeMirrors = const [],
   }) : _dio =
            dio ??
-           Dio(
-             BaseOptions(
-               connectTimeout: const Duration(seconds: 8),
-               receiveTimeout: const Duration(seconds: 8),
-             ),
+           createDirectDio(
+             connectTimeout: const Duration(seconds: 8),
+             receiveTimeout: const Duration(seconds: 8),
            );
 
   final Dio _dio;

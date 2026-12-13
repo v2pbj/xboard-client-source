@@ -230,16 +230,21 @@ class VpnService : SystemVpnService(), ManagedService {
 
     private fun Builder.configureAccessControl(options: VpnOptions) {
         val accessControl = options.accessControlProps
-        if (!accessControl.enable) return
+        if (!accessControl.enable) {
+            // The account page and the front page must keep working when the
+            // tunnel is down, so the control plane never enters our own TUN.
+            addDisallowedApplication(packageName)
+            return
+        }
         when (accessControl.mode) {
             AccessControlMode.ACCEPT_SELECTED -> {
-                (accessControl.acceptList + packageName).forEach { name ->
+                (accessControl.acceptList - packageName).forEach { name ->
                     addApplication(name, ::addAllowedApplication)
                 }
             }
 
             AccessControlMode.REJECT_SELECTED -> {
-                (accessControl.rejectList - packageName).forEach { name ->
+                (accessControl.rejectList + packageName).distinct().forEach { name ->
                     addApplication(name, ::addDisallowedApplication)
                 }
             }

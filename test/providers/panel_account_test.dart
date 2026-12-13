@@ -491,7 +491,17 @@ void main() {
       expect(state.email, 'me@example.com');
       expect(state.baseUrl, _base);
       expect(state.subscribeUrl, _subscribeUrl);
-      expect(adapter.requests.single.headers['Authorization'], 'tok-9');
+      expect(adapter.requests, hasLength(2));
+      expect(
+        adapter.requests.map((request) => request.uri.path),
+        containsAll(['/api/v1/user/info', _subscribePath]),
+      );
+      expect(
+        adapter.requests.every(
+          (request) => request.headers['Authorization'] == 'tok-9',
+        ),
+        isTrue,
+      );
     });
 
     test('keeps a rejected token from breaking the launch path', () async {

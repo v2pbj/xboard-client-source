@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/direct_http.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +20,7 @@ const _brandZhKey = 'panel_account_brand_zh';
 const _brandEnKey = 'panel_account_brand_en';
 
 const _loginPath = '/api/v1/passport/auth/login';
+const _userInfoPath = '/api/v1/user/info';
 const _subscribePath = '/api/v1/user/getSubscribe';
 const _renewPath = '/#/plan';
 
@@ -100,15 +102,7 @@ final panelAccountProvider =
 
 class PanelAccountNotifier extends Notifier<PanelAccountState> {
   /// A test supplies its own client; the app gets the timeouts the panel needs.
-  PanelAccountNotifier({Dio? dio})
-    : _dio =
-          dio ??
-          Dio(
-            BaseOptions(
-              connectTimeout: const Duration(seconds: 15),
-              receiveTimeout: const Duration(seconds: 20),
-            ),
-          );
+  PanelAccountNotifier({Dio? dio}) : _dio = dio ?? createDirectDio();
 
   final Dio _dio;
 
@@ -226,28 +220,114 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
   Future<void> refresh() async {
     if (state.token.isEmpty) return;
     state = state.copyWith(isLoading: true);
-    try {
-      final response = await _dio.get<dynamic>(
-        '${state.baseUrl}$_subscribePath',
-        options: Options(headers: {'Authorization': state.token}),
-      );
-      final data = _dataOf(response.data);
-      if (!ref.mounted) return;
-      state = state.copyWith(
-        subscribeUrl: '${data['subscribe_url'] ?? ''}',
-        planName: _planNameOf(data),
-        transferEnable: _intOf(data['transfer_enable']),
-        upload: _intOf(data['u']),
-        download: _intOf(data['d']),
-        expiredAt: _intOf(data['expired_at']),
-        isLoading: false,
-      );
-    } on DioException catch (error) {
-      if (ref.mounted) {
+    DioException? lastError;
+    for (final base in _accountCandidates()) {
+      try {
+        final info = await _getWithRetry('$base$_userInfoPath');
+        if (!ref.mounted) return;
+        _applyUserInfo(_dataOf(info.data));
+        final response = await _getWithRetry('$base$_subscribePath');
+        if (!ref.mounted) return;
+        _applySubscribe(_dataOf(response.data));
+        if (base != state.baseUrl) {
+          state = state.copyWith(baseUrl: base);
+          await _persist();
+        }
         state = state.copyWith(isLoading: false);
+        return;
+      } on DioException catch (error) {
+        if (error.response?.statusCode == 401) {
+          if (ref.mounted) {
+            state = state.copyWith(isLoading: false);
+          }
+          throw MessageException(_messageOf(error));
+        }
+        lastError = error;
       }
-      throw MessageException(_messageOf(error));
     }
+    if (ref.mounted) {
+      state = state.copyWith(isLoading: false);
+    }
+    if (lastError != null) {
+      throw MessageException(_messageOf(lastError));
+    }
+  }
+
+  List<String> _accountCandidates() {
+    final candidates = <String>[];
+    final seen = <String>{};
+    void add(String value) {
+      final normalized = _normalizeBaseUrl(value);
+      final uri = Uri.tryParse(normalized);
+      if (normalized.isEmpty ||
+          uri == null ||
+          uri.scheme != 'https' ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty) {
+        return;
+      }
+      if (seen.add(normalized)) candidates.add(normalized);
+    }
+
+    add(state.baseUrl);
+    for (final value in ref.read(clientNoticeProvider).panelUrls) {
+      add(value);
+    }
+    add('https://p.xybear.top');
+    add('https://c.xycould.top');
+    return candidates;
+  }
+
+  Future<Response<dynamic>> _getWithRetry(String url) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await _dio.get<dynamic>(
+          url,
+          options: Options(headers: {'Authorization': state.token}),
+        );
+      } on DioException catch (error) {
+        if (attempt >= 1 || !_isRetryable(error)) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      }
+    }
+  }
+
+  bool _isRetryable(DioException error) {
+    return switch (error.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout ||
+      DioExceptionType.connectionError => true,
+      DioExceptionType.badResponse => (error.response?.statusCode ?? 0) >= 500,
+      _ => false,
+    };
+  }
+
+  void _applyUserInfo(Map<String, dynamic> data) {
+    final email = '${data['email'] ?? ''}'.trim();
+    state = state.copyWith(
+      email: email.isEmpty ? state.email : email,
+      transferEnable: data.containsKey('transfer_enable')
+          ? _intOf(data['transfer_enable'])
+          : state.transferEnable,
+      expiredAt: data.containsKey('expired_at')
+          ? _intOf(data['expired_at'])
+          : state.expiredAt,
+    );
+  }
+
+  void _applySubscribe(Map<String, dynamic> data) {
+    final email = '${data['email'] ?? ''}'.trim();
+    final planName = _planNameOf(data);
+    state = state.copyWith(
+      email: email.isEmpty ? state.email : email,
+      subscribeUrl: '${data['subscribe_url'] ?? ''}',
+      planName: planName.isEmpty ? state.planName : planName,
+      transferEnable: _intOf(data['transfer_enable']),
+      upload: _intOf(data['u']),
+      download: _intOf(data['d']),
+      expiredAt: _intOf(data['expired_at']),
+    );
   }
 
   /// The front page carries both the panel address and the brand, so a panel
@@ -476,15 +556,21 @@ class PanelAccountNotifier extends Notifier<PanelAccountState> {
     if (matches.isEmpty) {
       if (!createIfMissing) return;
       await actions.addProfileFromLink(url, label: label);
-      return;
+    } else {
+      final kept = matches.first.copyWith(
+        url: url,
+        label: label == null || label.isEmpty ? matches.first.label : label,
+      );
+      await actions.updateProfile(kept, showLoading: showLoading);
+      for (final duplicate in matches.skip(1)) {
+        await actions.deleteProfile(duplicate.id);
+      }
     }
-    final kept = matches.first.copyWith(
-      url: url,
-      label: label == null || label.isEmpty ? matches.first.label : label,
-    );
-    await actions.updateProfile(kept, showLoading: showLoading);
-    for (final duplicate in matches.skip(1)) {
-      await actions.deleteProfile(duplicate.id);
+    final current = ref.read(currentProfileProvider);
+    if (current != null && _isSameSubscription(current.url, url)) {
+      await ref
+          .read(setupActionProvider.notifier)
+          .applyProfile(silence: true, force: true);
     }
   }
 
@@ -569,6 +655,7 @@ String _messageOf(DioException error) {
   final data = error.response?.data;
   if (data is Map && data['message'] != null) return '${data['message']}';
   if (error.type == DioExceptionType.connectionTimeout ||
+      error.type == DioExceptionType.sendTimeout ||
       error.type == DioExceptionType.receiveTimeout) {
     return currentAppLocalizations.panelTimeout;
   }

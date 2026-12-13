@@ -103,7 +103,13 @@ class _AccountViewState extends ConsumerState<AccountView> {
         password: _passwordController.text,
       );
       await _syncBaseUrl();
-      await _loadNotice(ref.read(panelAccountProvider).baseUrl);
+      try {
+        await _loadNotice(ref.read(panelAccountProvider).baseUrl);
+      } on Exception catch (error) {
+        if (mounted) {
+          context.showNotifier('$error', level: MessageLevel.warning);
+        }
+      }
       await accountAction.importProfile(label: _emailController.text.trim());
     }, context.appLocalizations.accountLoginSuccess);
   }
@@ -112,7 +118,13 @@ class _AccountViewState extends ConsumerState<AccountView> {
     return _run(() async {
       final accountAction = ref.read(panelAccountProvider.notifier);
       await accountAction.refresh();
-      await _loadNotice(ref.read(panelAccountProvider).baseUrl);
+      try {
+        await _loadNotice(ref.read(panelAccountProvider).baseUrl);
+      } on Exception catch (error) {
+        if (mounted) {
+          context.showNotifier('$error', level: MessageLevel.warning);
+        }
+      }
       await accountAction.importProfile();
     }, context.appLocalizations.accountSubscriptionUpdated);
   }

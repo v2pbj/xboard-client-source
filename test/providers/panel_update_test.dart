@@ -90,7 +90,7 @@ void main() {
   group('PanelUpdate.hasUpdate', () {
     test('accepts a leading v in the announced build', () {
       const update = PanelUpdate(
-        latestBuild: 'v0.9.2-t16',
+        latestBuild: 'v1.0.1',
         downloadUrl: 'https://f.xycould.top/download',
       );
       expect(update.hasUpdate, isTrue);

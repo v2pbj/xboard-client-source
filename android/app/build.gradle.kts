@@ -35,7 +35,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.bearbooster.client"
+        applicationId = "com.lingxi.accelerator"
         minSdk = flutter.minSdkVersion
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = flutter.versionCode

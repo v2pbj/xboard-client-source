@@ -26,7 +26,7 @@ var
   i: Integer;
   ResultCode: Integer;
 begin
-  Processes := ['BearBooster.exe', 'FlClashCore.exe', 'FlClashHelperService.exe'];
+  Processes := ['Lingxi.exe', 'FlClashCore.exe', 'FlClashHelperService.exe'];
 
   for i := 0 to GetArrayLength(Processes)-1 do
   begin
@@ -77,7 +77,7 @@ begin
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', '{{APP_NAME}}');
   end;
 
-  Schemes := ['clash', 'clashmeta', 'flclash'];
+  Schemes := ['clash', 'clashmeta', 'lingxi'];
   for i := 0 to GetArrayLength(Schemes)-1 do
   begin
     if RegQueryStringValue(HKCU, 'Software\Classes\' + Schemes[i] + '\shell\open\command', '', Value) and PointsIntoApp(Value) then

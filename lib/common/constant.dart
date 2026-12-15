@@ -9,21 +9,21 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:material_ui/material_ui.dart';
 
-const appName = 'Bear Booster';
-const appNameZh = String.fromEnvironment('BRAND_NAME_ZH', defaultValue: '白熊加速');
+const appName = 'LYX';
+const appNameZh = String.fromEnvironment('BRAND_NAME_ZH', defaultValue: '灵犀');
 const appDisplayName = '$appName · $appNameZh';
 
-/// The build this binary was packed as, e.g. `0.9.2-t13`. Every version keeps
+/// The build this binary was packed as, e.g. `1.0.0`. Every version keeps
 /// the same semantic number, so an update check has to compare the tag.
-const xbBuildTag = String.fromEnvironment('XB_BUILD', defaultValue: '0.9.2');
+const xbBuildTag = String.fromEnvironment('XB_BUILD', defaultValue: '1.0.0');
 
 /// Display names may carry spaces; a path, a device name and a user agent may not.
-const appSlug = 'BearBooster';
+const appSlug = 'Lingxi';
 const appHelperService = 'FlClashHelperService';
 const coreManifestName = 'manifest.json';
 const browserUa =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const packageName = 'com.bearbooster.client';
+const packageName = 'com.lingxi.accelerator';
 final unixSocketPath = '/tmp/FlClashSocket_${Random().nextInt(10000)}.sock';
 final windowsPipeName = '\\\\.\\pipe\\FlClashCore_${_randomPipeId()}';
 const helperPort = 47890;

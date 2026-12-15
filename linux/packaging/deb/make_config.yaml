@@ -1,5 +1,5 @@
-display_name: FlClash
-package_name: FlClash
+display_name: Lingxi
+package_name: lingxi
 maintainer:
   name: chen08209
   email: chen08209@gmail.com
@@ -25,19 +25,19 @@ postuninstall_scripts:
 supported_mime_type:
   - x-scheme-handler/clash
   - x-scheme-handler/clashmeta
-  - x-scheme-handler/flclash
+  - x-scheme-handler/lingxi
 
 keywords:
-  - FlClash
+  - Lingxi
   - Clash
   - ClashMeta
   - Proxy
 
-generic_name: FlClash
+generic_name: Lingxi
 
 categories:
   - Network
 
 startup_notify: true
 
-startup_wm_class: com.bearbooster.client
+startup_wm_class: com.lingxi.accelerator

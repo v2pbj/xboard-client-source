@@ -1,11 +1,11 @@
 script_template: inno_setup.iss
-app_id: 728B3532-C74B-4870-9068-BE70FE12A3E6
-app_name: BearBooster
-publisher: Bear Booster
-publisher_url: https://github.com/v2pbj/xboard-client-source
-display_name: BearBooster
-executable_name: BearBooster.exe
-output_base_file_name: BearBooster.exe
+app_id: D69C64EC-B515-42CF-825B-AADAAA727778
+app_name: Lingxi
+publisher: LYX
+publisher_url: https://lyx.click/
+display_name: Lingxi
+executable_name: Lingxi.exe
+output_base_file_name: Lingxi.exe
 # Resolved against the project root: flutter_distributor turns this into an
 # absolute path via Directory.current.
 setup_icon_file: windows\runner\resources\app_icon.ico

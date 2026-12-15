@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Bear Booster" "\0"
-            VALUE "FileDescription", "BearBooster" "\0"
+            VALUE "CompanyName", "LYX" "\0"
+            VALUE "FileDescription", "Lingxi" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "BearBooster" "\0"
-            VALUE "LegalCopyright", "Copyright (C) Bear Booster. Licensed under GPL-3.0." "\0"
-            VALUE "OriginalFilename", "BearBooster.exe" "\0"
-            VALUE "ProductName", "BearBooster" "\0"
+            VALUE "InternalName", "Lingxi" "\0"
+            VALUE "LegalCopyright", "Copyright (C) LYX. Licensed under GPL-3.0." "\0"
+            VALUE "OriginalFilename", "Lingxi.exe" "\0"
+            VALUE "ProductName", "Lingxi" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

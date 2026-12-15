@@ -7,11 +7,11 @@ void main() {
     expect(
       brandedPageTitle(
         label: '仪表盘',
-        brandEn: 'Bear Booster',
-        brandZh: '白熊加速',
+        brandEn: 'LYX',
+        brandZh: '灵犀',
         locale: const Locale('zh', 'CN'),
       ),
-      '白熊加速仪表盘',
+      '灵犀仪表盘',
     );
   });
 
@@ -19,11 +19,11 @@ void main() {
     expect(
       brandedPageTitle(
         label: 'Dashboard',
-        brandEn: 'Bear Booster',
-        brandZh: '白熊加速',
+        brandEn: 'LYX',
+        brandZh: '灵犀',
         locale: const Locale('en'),
       ),
-      'Bear Booster Dashboard',
+      'LYX Dashboard',
     );
   });
 
